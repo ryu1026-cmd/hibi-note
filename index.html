@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>日々ノート</title>
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#8c6d53">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="日々ノート">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <style>
+    :root {
+      --bg: #fffaf3;
+      --card: #ffffff;
+      --primary: #8c6d53;
+      --primary-light: #f2e8dc;
+      --accent: #d97d54;
+      --text: #3e3229;
+      --text-sub: #7d6b5d;
+      --border: #e6dacb;
+      --done: #b5a79b;
+      --craft-bar: #d97d54;
+      --craft-pause: #a89f96;
+      --event-bg: #e8f0fe;
+      --event-text: #2c5282;
+      --shadow: 0 2px 8px rgba(62, 50, 41, 0.08);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 84px;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--primary);
+      color: #fff;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: var(--shadow);
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+
+    .todo-mode-switch {
+      display: flex;
+      background: rgba(255,255,255,0.2);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .todo-mode-switch button {
+      border: none;
+      background: transparent;
+      color: rgba(255,255,255,0.85);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .todo-mode-switch button.active {
+      background: #fff;
+      color: var(--primary);
+    }
+
+    main {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* To Do フェード切り替え */
+    .todo-pane {
+      display: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+    .todo-pane.active {
+      display: block;
+      opacity: 1;
+    }
+    .todo-pane.fading-in {
+      animation: fadeIn 0.25s ease forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .add-box {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .add-box input, .add-box select {
+      flex: 1;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--card);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+
+    .add-box input:focus { border-color: var(--primary); }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-outline {
+      background: transparent;
+      color: var(--primary);
+      border: 1.5px solid var(--primary);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-danger {
+      background: #c54b4b;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .card-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .todo-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: var(--shadow);
+    }
+
+    .todo-item input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--primary);
+      flex-shrink: 0;
+    }
+
+    .todo-text {
+      flex: 1;
+      font-size: 15px;
+      word-break: break-word;
+    }
+
+    .todo-item.done .todo-text {
+      text-decoration: line-through;
+      color: var(--done);
+    }
+
+    .icon-del {
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      font-size: 18px;
+      cursor: pointer;
+      padding: 2px 6px;
+    }
+
+    .section-note {
+      font-size: 12px;
+      color: var(--text-sub);
+      margin: 0 0 10px;
+    }
+
+    /* 右下 〇アウトライン切り替えボタン */
+    .fab-switch {
+      position: fixed;
+      right: 18px;
+      bottom: 80px;
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: rgba(255, 250, 243, 0.92);
+      border: 2px solid var(--primary);
+      color: var(--primary);
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(62, 50, 41, 0.14);
+      z-index: 15;
+    }
+
+    .fab-switch.hidden { display: none; }
+
+    /* 作りたいもの */
+    .craft-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+    }
+
+    .craft-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .craft-title {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .badge.planned { background: var(--primary-light); color: var(--primary); }
+    .badge.doing { background: #fdebd9; color: #b85d2d; }
+    .badge.paused { background: #ece8e4; color: #6e655e; }
+    .badge.done { background: #e6f2e8; color: #2f6b3a; }
+
+    .craft-meta {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+
+    details.completed-fold {
+      margin-top: 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    details.completed-fold summary {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-sub);
+      cursor: pointer;
+    }
+
+    /* カレンダー */
+    .cal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .cal-header h2 {
+      margin: 0;
+      font-size: 16px;
+    }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 3px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .cal-dow {
+      background: var(--primary-light);
+      color: var(--primary);
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+      padding: 6px 0;
+    }
+    .cal-cell {
+      background: var(--card);
+      min-height: 76px;
+      padding: 4px 2px;
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      overflow: hidden;
+    }
+    .cal-cell.other-month { background: #faf5ee; opacity: 0.6; }
+    .cal-cell.today .cal-date-num {
+      background: var(--primary);
+      color: #fff;
+      border-radius: 50%;
+    }
+    .cal-date-row {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 2px;
+    }
+    .cal-date-num {
+      font-size: 11px;
+      font-weight: 600;
+      width: 20px;
+      height: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .cal-events-area {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .cal-event-chip {
+      background: var(--event-bg);
+      color: var(--event-text);
+      font-size: 9px;
+      padding: 1px 3px;
+      border-radius: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cal-bars-area {
+      margin-top: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding-top: 3px;
+    }
+    .cal-craft-bar {
+      height: 6px;
+      border-radius: 2px;
+      background: var(--craft-bar);
+    }
+    .cal-craft-bar.paused {
+      background: repeating-linear-gradient(
+        -45deg,
+        var(--craft-pause),
+        var(--craft-pause) 3px,
+        #dcd6cf 3px,
+        #dcd6cf 6px
+      );
+    }
+    .cal-craft-bar.done {
+      background: #4f8a5b;
+    }
+
+    /* ボトムナビ */
+    nav.bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 64px;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      display: flex;
+      z-index: 20;
+    }
+    nav.bottom-nav button {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+    }
+    nav.bottom-nav button.active {
+      color: var(--primary);
+      background: #fdf8f1;
+    }
+    nav.bottom-nav .nav-icon { font-size: 18px; }
+
+    /* モーダル */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.4);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--card);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 420px;
+      padding: 18px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+    }
+    .modal h3 { margin: 0 0 12px; font-size: 16px; }
+    .modal label { display: block; font-size: 12px; color: var(--text-sub); margin: 8px 0 4px; }
+    .modal input, .modal select, .modal textarea {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>日々ノート</h1>
+    <div id="todoModeSwitch" class="todo-mode-switch">
+      <button type="button" data-mode="daily" class="active">Daily</button>
+      <button type="button" data-mode="task">Task</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- To Do タブ（起動タブ） -->
+    <section id="tab-todo" class="tab-panel active">
+      <div id="pane-daily" class="todo-pane active">
+        <p class="section-note">毎日くり返すルーティン（日付が変わるとチェックが自動で戻ります）</p>
+        <div class="add-box">
+          <input type="text" id="dailyInput" placeholder="Dailyを追加…">
+          <button type="button" class="btn-primary" id="addDailyBtn">追加</button>
+        </div>
+        <div id="dailyList" class="card-list"></div>
+      </div>
+
+      <div id="pane-task" class="todo-pane">
+        <p class="section-note">単発のやるべきこと・タスク</p>
+        <div class="add-box">
+          <input type="text" id="taskInput" placeholder="Taskを追加…">
+          <button type="button" class="btn-primary" id="addTaskBtn">追加</button>
+        </div>
+        <div id="taskList" class="card-list"></div>
+      </div>
+    </section>
+
+    <!-- 作りたいもの タブ -->
+    <section id="tab-craft" class="tab-panel">
+      <div class="add-box">
+        <input type="text" id="craftInput" placeholder="作りたいものを追加…">
+        <button type="button" class="btn-primary" id="addCraftBtn">追加</button>
+      </div>
+      <div id="craftList" class="card-list"></div>
+      <details class="completed-fold" id="completedFold">
+        <summary>完成済み（<span id="completedCount">0</span>件）</summary>
+        <div id="completedCraftList" class="card-list" style="margin-top:10px;"></div>
+      </details>
+    </section>
+
+    <!-- カレンダー タブ（一番右・統合） -->
+    <section id="tab-calendar" class="tab-panel">
+      <div class="cal-header">
+        <button type="button" class="btn-outline" id="prevMonthBtn">◀</button>
+        <h2 id="calMonthTitle"></h2>
+        <button type="button" class="btn-outline" id="nextMonthBtn">▶</button>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+      <p class="section-note" style="margin-top:10px;">日付をタップすると予定を追加できます。下部のバーは「作りたいもの」の制作期間です。</p>
+    </section>
+  </main>
+
+  <!-- 右下 〇アウトライン切り替えボタン -->
+  <button type="button" id="fabSwitch" class="fab-switch" aria-label="Daily/Task切り替え">Task</button>
+
+  <!-- ボトムナビ -->
+  <nav class="bottom-nav">
+    <button type="button" data-tab="todo" class="active">
+      <span class="nav-icon">✓</span>
+      <span>To Do</span>
+    </button>
+    <button type="button" data-tab="craft">
+      <span class="nav-icon">✎</span>
+      <span>作りたいもの</span>
+    </button>
+    <button type="button" data-tab="calendar">
+      <span class="nav-icon">▦</span>
+      <span>カレンダー</span>
+    </button>
+  </nav>
+
+  <!-- 作りたいもの詳細モーダル -->
+  <div class="modal-backdrop" id="craftModal">
+    <div class="modal">
+      <h3>作りたいものの詳細</h3>
+      <label>タイトル</label>
+      <input type="text" id="editCraftTitle">
+      <label>状態</label>
+      <select id="editCraftStatus">
+        <option value="planned">予定</option>
+        <option value="doing">制作中</option>
+        <option value="paused">中断中</option>
+        <option value="done">完成</option>
+      </select>
+      <label>開始日</label>
+      <input type="date" id="editCraftStart">
+      <label>終了日・完成目安</label>
+      <input type="date" id="editCraftEnd">
+      <label>メモ</label>
+      <textarea id="editCraftMemo" rows="2"></textarea>
+      <div class="modal-actions">
+        <button type="button" class="btn-danger" id="deleteCraftBtn" style="margin-right:auto;">削除</button>
+        <button type="button" class="btn-outline" id="closeCraftModalBtn">閉じる</button>
+        <button type="button" class="btn-primary" id="saveCraftBtn">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- カレンダー予定モーダル -->
+  <div class="modal-backdrop" id="eventModal">
+    <div class="modal">
+      <h3 id="eventModalTitle">予定の追加</h3>
+      <input type="hidden" id="eventDateInput">
+      <label>予定内容</label>
+      <input type="text" id="eventTitleInput" placeholder="例：買い物・病院など">
+      <div id="dayEventsList" class="card-list" style="margin-top:10px;"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn-outline" id="closeEventModalBtn">閉じる</button>
+        <button type="button" class="btn-primary" id="saveEventBtn">追加</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'hibi_note_data_v1';
+    const todayStr = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+
+    const defaultState = {
+      lastDailyDate: todayStr(),
+      dailies: [
+        { id: 'd1', text: '朝のストレッチ', done: false },
+        { id: 'd2', text: '水やり', done: false }
+      ],
+      tasks: [
+        { id: 't1', text: 'サンプルタスク（消して使えます）', done: false }
+      ],
+      crafts: [
+        { id: 'c1', title: 'サンプルの制作アイテム', status: 'doing', start: todayStr(), end: todayStr(), memo: '' }
+      ],
+      events: []
+    };
+
+    let state = loadState();
+    let currentTab = 'todo';
+    let todoMode = 'daily';
+    let calYear = new Date().getFullYear();
+    let calMonth = new Date().getMonth();
+    let editingCraftId = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultState);
+        const parsed = JSON.parse(raw);
+        const merged = Object.assign(structuredClone(defaultState), parsed);
+        if (merged.lastDailyDate !== todayStr()) {
+          merged.dailies = (merged.dailies || []).map(d => ({ ...d, done: false }));
+          merged.lastDailyDate = todayStr();
+        }
+        return merged;
+      } catch (e) {
+        return structuredClone(defaultState);
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function uid(prefix) {
+      return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    }
+
+    // タブ切り替え
+    document.querySelectorAll('nav.bottom-nav button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentTab = btn.dataset.tab;
+        document.querySelectorAll('nav.bottom-nav button').forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + currentTab));
+        document.getElementById('todoModeSwitch').style.visibility = currentTab === 'todo' ? 'visible' : 'hidden';
+        document.getElementById('fabSwitch').classList.toggle('hidden', currentTab !== 'todo');
+        if (currentTab === 'calendar') renderCalendar();
+      });
+    });
+
+    // Daily / Task 切り替え（フェード）
+    function setTodoMode(mode) {
+      if (todoMode === mode) return;
+      todoMode = mode;
+      document.querySelectorAll('#todoModeSwitch button').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+      const dailyPane = document.getElementById('pane-daily');
+      const taskPane = document.getElementById('pane-task');
+      const showPane = mode === 'daily' ? dailyPane : taskPane;
+      const hidePane = mode === 'daily' ? taskPane : dailyPane;
+      hidePane.classList.remove('active', 'fading-in');
+      showPane.classList.add('active', 'fading-in');
+      document.getElementById('fabSwitch').textContent = mode === 'daily' ? 'Task' : 'Daily';
+    }
+
+    document.querySelectorAll('#todoModeSwitch button').forEach(btn => {
+      btn.addEventListener('click', () => setTodoMode(btn.dataset.mode));
+    });
+    document.getElementById('fabSwitch').addEventListener('click', () => {
+      setTodoMode(todoMode === 'daily' ? 'task' : 'daily');
+    });
+
+    // To Do 描画
+    function renderTodos() {
+      const dailyList = document.getElementById('dailyList');
+      dailyList.innerHTML = '';
+      state.dailies.forEach(item => {
+        const el = document.createElement('div');
+        el.className = 'todo-item' + (item.done ? ' done' : '');
+        el.innerHTML = `<input type="checkbox" ${item.done ? 'checked' : ''}><span class="todo-text"></span><button type="button" class="icon-del">×</button>`;
+        el.querySelector('.todo-text').textContent = item.text;
+        el.querySelector('input').addEventListener('change', (e) => {
+          item.done = e.target.checked;
+          saveState();
+          renderTodos();
+        });
+        el.querySelector('.icon-del').addEventListener('click', () => {
+          state.dailies = state.dailies.filter(d => d.id !== item.id);
+          saveState();
+          renderTodos();
+        });
+        dailyList.appendChild(el);
+      });
+
+      const taskList = document.getElementById('taskList');
+      taskList.innerHTML = '';
+      state.tasks.forEach(item => {
+        const el = document.createElement('div');
+        el.className = 'todo-item' + (item.done ? ' done' : '');
+        el.innerHTML = `<input type="checkbox" ${item.done ? 'checked' : ''}><span class="todo-text"></span><button type="button" class="icon-del">×</button>`;
+        el.querySelector('.todo-text').textContent = item.text;
+        el.querySelector('input').addEventListener('change', (e) => {
+          item.done = e.target.checked;
+          saveState();
+          renderTodos();
+        });
+        el.querySelector('.icon-del').addEventListener('click', () => {
+          state.tasks = state.tasks.filter(t => t.id !== item.id);
+          saveState();
+          renderTodos();
+        });
+        taskList.appendChild(el);
+      });
+    }
+
+    document.getElementById('addDailyBtn').addEventListener('click', () => {
+      const inp = document.getElementById('dailyInput');
+      const v = inp.value.trim();
+      if (!v) return;
+      state.dailies.push({ id: uid('d'), text: v, done: false });
+      inp.value = '';
+      saveState();
+      renderTodos();
+    });
+
+    document.getElementById('addTaskBtn').addEventListener('click', () => {
+      const inp = document.getElementById('taskInput');
+      const v = inp.value.trim();
+      if (!v) return;
+      state.tasks.push({ id: uid('t'), text: v, done: false });
+      inp.value = '';
+      saveState();
+      renderTodos();
+    });
+
+    // 作りたいもの描画
+    const statusLabels = { planned: '予定', doing: '制作中', paused: '中断中', done: '完成' };
+
+    function renderCrafts() {
+      const activeList = document.getElementById('craftList');
+      const doneList = document.getElementById('completedCraftList');
+      activeList.innerHTML = '';
+      doneList.innerHTML = '';
+      let doneCount = 0;
+
+      state.crafts.forEach(c => {
+        const card = document.createElement('div');
+        card.className = 'craft-card';
+        const period = [c.start, c.end].filter(Boolean).join(' 〜 ');
+        card.innerHTML = `
+          <div class="craft-card-top">
+            <span class="craft-title"></span>
+            <span class="badge ${c.status}">${statusLabels[c.status] || '予定'}</span>
+          </div>
+          ${period ? `<div class="craft-meta">${period}</div>` : ''}
+        `;
+        card.querySelector('.craft-title').textContent = c.title;
+        card.addEventListener('click', () => openCraftModal(c.id));
+
+        if (c.status === 'done') {
+          doneCount++;
+          doneList.appendChild(card);
+        } else {
+          activeList.appendChild(card);
+        }
+      });
+
+      document.getElementById('completedCount').textContent = doneCount;
+    }
+
+    document.getElementById('addCraftBtn').addEventListener('click', () => {
+      const inp = document.getElementById('craftInput');
+      const v = inp.value.trim();
+      if (!v) return;
+      state.crafts.unshift({ id: uid('c'), title: v, status: 'planned', start: todayStr(), end: todayStr(), memo: '' });
+      inp.value = '';
+      saveState();
+      renderCrafts();
+    });
+
+    function openCraftModal(id) {
+      const c = state.crafts.find(x => x.id === id);
+      if (!c) return;
+      editingCraftId = id;
+      document.getElementById('editCraftTitle').value = c.title;
+      document.getElementById('editCraftStatus').value = c.status;
+      document.getElementById('editCraftStart').value = c.start || '';
+      document.getElementById('editCraftEnd').value = c.end || '';
+      document.getElementById('editCraftMemo').value = c.memo || '';
+      document.getElementById('craftModal').classList.add('open');
+    }
+
+    document.getElementById('closeCraftModalBtn').addEventListener('click', () => {
+      document.getElementById('craftModal').classList.remove('open');
+    });
+
+    document.getElementById('saveCraftBtn').addEventListener('click', () => {
+      const c = state.crafts.find(x => x.id === editingCraftId);
+      if (!c) return;
+      c.title = document.getElementById('editCraftTitle').value.trim() || c.title;
+      c.status = document.getElementById('editCraftStatus').value;
+      c.start = document.getElementById('editCraftStart').value;
+      c.end = document.getElementById('editCraftEnd').value;
+      c.memo = document.getElementById('editCraftMemo').value;
+      saveState();
+      renderCrafts();
+      if (currentTab === 'calendar') renderCalendar();
+      document.getElementById('craftModal').classList.remove('open');
+    });
+
+    document.getElementById('deleteCraftBtn').addEventListener('click', () => {
+      state.crafts = state.crafts.filter(x => x.id !== editingCraftId);
+      saveState();
+      renderCrafts();
+      if (currentTab === 'calendar') renderCalendar();
+      document.getElementById('craftModal').classList.remove('open');
+    });
+
+    // カレンダー描画
+    function renderCalendar() {
+      const title = document.getElementById('calMonthTitle');
+      title.textContent = `${calYear}年 ${calMonth + 1}月`;
+      const grid = document.getElementById('calGrid');
+      grid.innerHTML = '';
+
+      ['日','月','火','水','木','金','土'].forEach(d => {
+        const dow = document.createElement('div');
+        dow.className = 'cal-dow';
+        dow.textContent = d;
+        grid.appendChild(dow);
+      });
+
+      const first = new Date(calYear, calMonth, 1);
+      const startDay = first.getDay();
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      const prevDays = new Date(calYear, calMonth, 0).getDate();
+      const today = todayStr();
+
+      for (let i = 0; i < 42; i++) {
+        const cell = document.createElement('div');
+        let y = calYear, m = calMonth, day;
+        if (i < startDay) {
+          day = prevDays - startDay + 1 + i;
+          m = calMonth - 1;
+          if (m < 0) { m = 11; y--; }
+          cell.className = 'cal-cell other-month';
+        } else if (i >= startDay + daysInMonth) {
+          day = i - (startDay + daysInMonth) + 1;
+          m = calMonth + 1;
+          if (m > 11) { m = 0; y++; }
+          cell.className = 'cal-cell other-month';
+        } else {
+          day = i - startDay + 1;
+          cell.className = 'cal-cell';
+        }
+
+        const dateStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        if (dateStr === today) cell.classList.add('today');
+
+        const dateRow = document.createElement('div');
+        dateRow.className = 'cal-date-row';
+        const dateNum = document.createElement('div');
+        dateNum.className = 'cal-date-num';
+        dateNum.textContent = day;
+        dateRow.appendChild(dateNum);
+        cell.appendChild(dateRow);
+
+        const eventsArea = document.createElement('div');
+        eventsArea.className = 'cal-events-area';
+        state.events.filter(ev => ev.date === dateStr).forEach(ev => {
+          const chip = document.createElement('div');
+          chip.className = 'cal-event-chip';
+          chip.textContent = ev.title;
+          eventsArea.appendChild(chip);
+        });
+        cell.appendChild(eventsArea);
+
+        const barsArea = document.createElement('div');
+        barsArea.className = 'cal-bars-area';
+        state.crafts.forEach(c => {
+          if (c.start && c.end && dateStr >= c.start && dateStr <= c.end) {
+            const bar = document.createElement('div');
+            bar.className = 'cal-craft-bar ' + (c.status === 'paused' ? 'paused' : c.status === 'done' ? 'done' : '');
+            bar.title = c.title;
+            barsArea.appendChild(bar);
+          }
+        });
+        cell.appendChild(barsArea);
+
+        cell.addEventListener('click', () => openEventModal(dateStr));
+        grid.appendChild(cell);
+      }
+    }
+
+    document.getElementById('prevMonthBtn').addEventListener('click', () => {
+      calMonth--;
+      if (calMonth < 0) { calMonth = 11; calYear--; }
+      renderCalendar();
+    });
+    document.getElementById('nextMonthBtn').addEventListener('click', () => {
+      calMonth++;
+      if (calMonth > 11) { calMonth = 0; calYear++; }
+      renderCalendar();
+    });
+
+    function openEventModal(dateStr) {
+      document.getElementById('eventModalTitle').textContent = `${dateStr} の予定`;
+      document.getElementById('eventDateInput').value = dateStr;
+      document.getElementById('eventTitleInput').value = '';
+      renderDayEvents(dateStr);
+      document.getElementById('eventModal').classList.add('open');
+    }
+
+    function renderDayEvents(dateStr) {
+      const list = document.getElementById('dayEventsList');
+      list.innerHTML = '';
+      state.events.filter(ev => ev.date === dateStr).forEach(ev => {
+        const el = document.createElement('div');
+        el.className = 'todo-item';
+        el.innerHTML = `<span class="todo-text"></span><button type="button" class="icon-del">×</button>`;
+        el.querySelector('.todo-text').textContent = ev.title;
+        el.querySelector('.icon-del').addEventListener('click', () => {
+          state.events = state.events.filter(x => x.id !== ev.id);
+          saveState();
+          renderDayEvents(dateStr);
+          renderCalendar();
+        });
+        list.appendChild(el);
+      });
+    }
+
+    document.getElementById('closeEventModalBtn').addEventListener('click', () => {
+      document.getElementById('eventModal').classList.remove('open');
+    });
+
+    document.getElementById('saveEventBtn').addEventListener('click', () => {
+      const dateStr = document.getElementById('eventDateInput').value;
+      const title = document.getElementById('eventTitleInput').value.trim();
+      if (!title) return;
+      state.events.push({ id: uid('e'), date: dateStr, title });
+      document.getElementById('eventTitleInput').value = '';
+      saveState();
+      renderDayEvents(dateStr);
+      renderCalendar();
+    });
+
+    // 初期描画
+    renderTodos();
+    renderCrafts();
+
+    // Service Worker 登録
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
